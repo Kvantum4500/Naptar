@@ -818,7 +818,7 @@ Tesztek: mag 1907 (volt 1902), app 3450 (volt 3289); az elemzők és a formázá
 
 ### A feladatok a napjukon, és időponthoz kötve – kész, a build után kipróbálandó
 
-Tesztek: mag 1967 (volt 1907), app 3594 (volt 3450); az elemzők és a formázás tiszták (Flutter 3.47.9 és 3.50.0). Szándékos elrontás: **136** (az első menetben 130 elbukott, 6 tesztrést jelzett; mind kapott tesztet, most mind elbukik). A tesztek két valódi hibát találtak még a kiadás előtt (a karikák azonos kulcsa; a keskeny blokk ikonjának túlcsordulása): mindkettő javítva.
+Tesztek: mag 1967 (volt 1907), app 3594 (volt 3450); az elemzők és a formázás tiszták (Flutter 3.47.9 és 3.50.0). Szándékos elrontás: **136** (az első menetben 130 elbukott, 6 tesztrést jelzett; mind kapott tesztet, most mind elbukik). Kiadás: **Build 110** (`b0dcf4e`; a csomagok ellenőrzése a `CHANGELOG.md`-ben). A tesztek két valódi hibát találtak még a kiadás előtt (a karikák azonos kulcsa; a keskeny blokk ikonjának túlcsordulása): mindkettő javítva.
 
 | Tétel | Állapot | Megjegyzés |
 |---|---|---|

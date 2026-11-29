@@ -37,7 +37,7 @@ A build-számok a GitHub-kiadások (`build-<szám>`) számai. A legfrissebb elö
 - **Két hibát a tesztek találtak, még a kiadás előtt:** (1) a keskeny hónap-cella üres karikái ugyanazt a kulcsot kapták (a Flutter „Duplicate keys” hibával elbukott): most feladatonként egyedi; (2) a nagyon keskeny, egymást átfedő órarács-blokkokban a pipadoboz és a cím a sorból kilógott (túlcsordulás, valódi betűtípussal mérve): a pipadoboz csak akkor áll ott, ha elfér, keskeny blokkban csak a cím marad.
 
 **6. Kiadás**
-A build kézi indítással készül a munkaágról (`workflow_dispatch`); az eredménye – a három job, a négy fájl, az ellenőrző-összegek, a kulcs-keresés és az aláíró tanúsítvány – ide kerül, miután lefutott és ellenőriztem.
+**Build 110** ([`build-110`](https://github.com/Kvantum4500/Naptar/releases/tag/build-110)), kézi indítással a munkaágról (`b0dcf4e`, [futás](https://github.com/Kvantum4500/Naptar/actions/runs/46307744382)): mindhárom job (Android, Windows, kiadás) sikeres; négy fájl: `naptar-android-110.apk` (≈ 76 MiB) és `naptar-windows-110.zip` (≈ 16 MiB), mindkettő `.sha256`-tal. **Ellenőrzés a letöltött csomagokon:** a SHA-256 egyezik a `.sha256` fájlokkal és a GitHub által megadott összeggel; a GitHub-kulcs alakú szövegek száma az APK-ban és a Windows-zipben is **0**; az APK aláíró tanúsítványa (SHA-256: `b76b4857…6aa9`) azonos a korábbi buildekével (85, 88, 97, 105), tehát **frissítésként települ**.
 
 **Nem ellenőrizhető itt (nálad próbálható ki):**
 - A cellák és a blokkok **tapintása és olvashatósága valódi telefonon** (kis kijelző, nagy betűméret), az időválasztó kinézete Androidon és Windowson.
@@ -47,7 +47,7 @@ A build kézi indítással készül a munkaágról (`workflow_dispatch`); az ere
 **Ismert korlátok, nem javított:** az ismétlődő feladatnak csak a soron következő napja látszik a naptárban; a „késésben” a napra számít (a mai, már elmúlt időpontú feladat ma még nem hibaszínű); a naptárból nem lehet kipipálni; az időpontban nincs értesítés; a régi app nem mutatja az időpontot (lásd fent).
 
 **A te lépéseid:**
-1. Telepítsd az új buildet **mindkét eszközre** (Androidon az APK frissítésként települ; Windowson a beépített frissítővel vagy a zippel).
+1. Telepítsd az új buildet (**Build 110**) **mindkét eszközre** (Androidon az APK frissítésként települ; Windowson a beépített frissítővel vagy a zippel).
 2. **Próba:** vegyél fel egy feladatot határidővel → látszania kell a napján a Hónapban, a Héten, a Napon és a Napirendben; a szerkesztőben az **Időpont** gombbal add meg a 14:00-t → blokk lesz az órarácson; a Gyors felvitelben („Q” vagy a villám) írd: **„feladat: holnap délután 2 gyógyszer”** → holnap 14:00-nál jelenik meg; a feladat kipipálása után eltűnik a napról.
 3. **Csak ezután** vond vissza a régi GitHub-kulcsot ([`docs/frissito-kulcs.md`](docs/frissito-kulcs.md)), miután az új build mindkét eszközön fut, és a képszinkront is kipróbáltad.
 
