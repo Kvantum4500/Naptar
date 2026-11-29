@@ -814,6 +814,22 @@ Tesztek: mag 1907 (volt 1902), app 3450 (volt 3289); az elemzők és a formázá
 | megfigyelések | nyitva | (1) a valódi Google Drive: feltöltés, letöltés, lassú net, a mobilnet-forgalom, a telt tárhely szövege; (2) a galéria és a Windows fájlablak (a HEIC üzenet); (3) a TalkBack / Narrator az új soron és a kapcsolón |
 | ismert korlát | nyitva | két eszköz egyszerre ugyanahhoz a bejegyzéshez adott képe: a későbbi mentés nyer, a másik kép kimarad, és később törlődik; az étkezés-oldal olvasási hibája üres napot mutat |
 
+## 10. kör
+
+### A feladatok a napjukon, és időponthoz kötve – kész, a build után kipróbálandó
+
+Tesztek: mag 1967 (volt 1907), app 3594 (volt 3450); az elemzők és a formázás tiszták (Flutter 3.47.9 és 3.50.0). Szándékos elrontás: **136** (az első menetben 130 elbukott, 6 tesztrést jelzett; mind kapott tesztet, most mind elbukik). A tesztek két valódi hibát találtak még a kiadás előtt (a karikák azonos kulcsa; a keskeny blokk ikonjának túlcsordulása): mindkettő javítva.
+
+| Tétel | Állapot | Megjegyzés |
+|---|---|---|
+| a feladat a napján (Hónap, napi panel, Hét, Nap, Napirend) | kész | a nyitott, határidős, önálló feladat a határidejének napján; a kész eltűnik, a lejárt a saját napján marad hibaszínnel; keret + pipadoboz / üres karika (alakra is különbözik az eseménytől); a „+N további” sor a napot nyitja, a képernyőolvasó az esemény- és a feladatszámot is mondja; képernyőolvasó-címkék; a naptárból nem pipálható |
+| a feladat időpontja | kész | opcionális, lebegő `dueTime` (`"HH:mm"`), csak határidővel; szerkesztő: Időpont gomb (24 órás, 9:00-ról, ×), a határidő törlése törli; blokk az órarácson a becslésig (alap 30 perc, éjfélnél vágva); a nap közös sorrendje (`dayEntries`); az ismétlődő feladatnál megmarad |
+| gyors felvitel | kész | a feladat megtartja az órát („feladat: holnap délután 2 gyógyszer”); az órás sor magától esemény |
+| szövegek | kész | a Feladatok fül, a Keresés, a reggeli összefoglaló, a widget és a helyi napirend-válasz kiírja az időpontot; a modellnek szánt adat változatlan (őr-teszt) |
+| régi app | kész, valódi Drive nélkül | a `dueTime`-ot nem mutatja, de megtartja (teszt: a részleges szerkesztés nem törli) |
+| megfigyelések | nyitva | (1) a cellák és a blokkok tapintása és olvashatósága valódi telefonon, az időválasztó kinézete; (2) a TalkBack / Narrator az új címkéken; (3) a régi és az új build együtt, valódi Drive-on |
+| ismert korlát | nyitva | az ismétlődő feladatnak csak a soron következő napja látszik; a „késésben” a napra számít; nincs értesítés az időpontban; a naptárból nem pipálható |
+
 ## I. ZÁRÓ ÁTNÉZÉS (a teljes kör vége: 2026-11-14)
 
 A 98 azonosító (SEC 19, REL 28, AI 25, UX 13, CMP 8, QA 5) állapota a végrehajtási napló és a kód átnézése alapján: **79 kész**, **12 részben**, **3 halasztva**, **2 nem cél**, **2 információ** (nem teendő) – a 7. kör után (a REL-26 a 6. kör 1. részében, a QA-2 a 7. körben lett „részben”-ből „kész”).

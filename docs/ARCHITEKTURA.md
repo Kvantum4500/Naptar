@@ -15,8 +15,8 @@ A számok a generált kód (a drift `db.g.dart`-ja: 4 118 sor) nélkül, az üre
 
 | Hely | Fájl | Sor | Mi van benne |
 |---|---:|---:|---|
-| `packages/kvantum_core/lib/src` | 48 | ≈ 12 300 | tiszta Dart: idő és zónák (`time`), ismétlődés (`recurrence`, `rrule_convert`), `.ics` (`ics`), egyeztetés (`reconcile`), az AI szabályai és adatblokkjai (`rules`, `assistant_context`, `assistant_models`, `free_slots`, `local_answers`), a gyors felvitel értelmezője (`quick_entry`), pénzügy (`finance*`, `bank_import`, `csv_parse`, `subscriptions`), bérbecslés, keret-értesítés, magyar ünnepek (`hu_calendar`), keresés (a Napló csoporttal), az étkezés és folyadék (`intake`), a napló (`journal`) és a beállítás-rekordok |
-| `apps/kvantum_app/lib/ui` | 58 (ebből 7 a `finance/`-ban, 4 az `intake/`-ban, 5 a `journal/`-ban) | ≈ 17 000 | képernyők, szerkesztők, nézetek (hónap, hét, nap, napirend), navigáció (`root_shell`), visszavonás (`undo_service`) |
+| `packages/kvantum_core/lib/src` | 48 | ≈ 12 400 | tiszta Dart: idő és zónák (`time`), ismétlődés (`recurrence`, `rrule_convert`), `.ics` (`ics`), egyeztetés (`reconcile`), az AI szabályai és adatblokkjai (`rules`, `assistant_context`, `assistant_models`, `free_slots`, `local_answers`), a gyors felvitel értelmezője (`quick_entry`), pénzügy (`finance*`, `bank_import`, `csv_parse`, `subscriptions`), bérbecslés, keret-értesítés, magyar ünnepek (`hu_calendar`), keresés (a Napló csoporttal), az étkezés és folyadék (`intake`), a napló (`journal`) és a beállítás-rekordok |
+| `apps/kvantum_app/lib/ui` | 58 (ebből 7 a `finance/`-ban, 4 az `intake/`-ban, 5 a `journal/`-ban) | ≈ 17 600 | képernyők, szerkesztők, nézetek (hónap, hét, nap, napirend), navigáció (`root_shell`), visszavonás (`undo_service`) |
 | `…/lib/ai` | 34 | ≈ 8 200 | asszisztens (`assistant_service` + `service/`), szolgáltatók (`gemini_`, `openai_provider`), Kézikönyv, időjárás, Beállítások (`settings_page` + `settings/`) |
 | `…/lib/data` | 11 | ≈ 3 000 | drift-adatbázis, az eseményekhez / rekordokhoz / pénzügyhöz tartozó tárak (`*_repository`), takarítás, indulás, a szinkronizált beállítások (`synced_settings`) |
 | `…/lib/intake`, `journal` | 11 | ≈ 1 000 | az étkezés- és napló-adat szolgáltatói és műveletei, a képtár (kicsinyítés, import, fájlok, árva-takarítás) és a piszkozat |
@@ -29,7 +29,7 @@ A számok a generált kód (a drift `db.g.dart`-ja: 4 118 sor) nélkül, az üre
 | `…/lib` (gyökér) | 2 | ≈ 500 | `main.dart` (indulás, hibakampók), `providers.dart` (a Riverpod-szolgáltatók, köztük az egy óra: `appClockProvider`) |
 | Android (`android/…/kotlin`) | 5 | – | Wallet-értesítés figyelő, főképernyő-widget |
 | Windows (`windows/runner`) | 4 | – | ablak (legkisebb méret, megjegyzett hely), egypéldányosság |
-| Tesztek | 191 | ≈ 91 300 | app: 145 fájl (≈ 69 400 sor), mag: 46 fájl (≈ 22 000 sor) |
+| Tesztek | 194 | ≈ 94 300 | app: 147 fájl (≈ 71 700 sor), mag: 47 fájl (≈ 22 600 sor) |
 
 ## Az áttekintő ábra
 
@@ -67,6 +67,7 @@ flowchart LR
 |---|---|---|
 | Naptáresemények | helyi adatbázis (`event_rows`) + a Google Calendar „Naptar” naptára | a naptár-szinkron (alább) |
 | Feladatok, napi check-in, edzés-visszajelzés, Kézikönyv | helyi `record_rows` | Drive `appData`, egy fájl rekordonként (`<fajta>-<azonosító>.json`), mezőnként újabb nyer |
+| A feladat időpontja | a feladat rekord opcionális `dueTime` mezője: `"HH:mm"`, falióra-idő zóna nélkül (lebegő, mint a határidő napja); csak határidővel él (`TaskView.dueMinute`) | mint a feladat többi mezője; a régi app ismeretlen mezőként megtartja, de nem mutatja |
 | Pénzügy (tételek, kategóriák, keretek, célok, ismétlődők) | helyi `fin_rows` | **nincs teljes másolat a Drive-on:** a gépek közti rövid életű „levelek” (`fin-…`), a megérkezett levél törlődik; ezért kell a rendszeres mentés |
 | Beállítások, amiket egyszer adsz meg: bér (órabér + pótlékok), étkezési célok, a helyi terv kívánságai | helyi `record_rows`, fajta `settings`: három kis rekord (`pay`, `goals`, `plan`), mezőnként újabb nyer | Drive `appData` (`settings-<csoport>.json`) és a mentés; **az asszisztensnek sehová** (forrásőr-tesztek) |
 | Étkezés és folyadék (étel, ital) | helyi `record_rows`, fajta `intake`: havonta egy rekord (`intake-2026-11.json`, azonosító `yyyy-MM`), a tételek külön mezők (`f.<azonosító>` étel, `w.<azonosító>` ital, kompakt JSON; a törlés a mező törlése) | Drive `appData` és a mentés; mezőnként újabb nyer, ezért a két eszközön egyszerre felvett tételek **mind megmaradnak**; **az asszisztensnek sehová** |
@@ -130,7 +131,7 @@ Az `update_service` kulcs nélkül, névtelenül kérdezi le a GitHub nyilvános
 
 ## Minőség: hogyan van tesztelve
 
-- **Tesztek:** mag 1 900+, app 3 400+ (`dart test` / `flutter test`); Flutter 3.47.9-en és 3.50.0-n is zöld. A CI Flutter 3.50.0-t / Dart 3.14.0-t rögzít.
+- **Tesztek:** mag 1 900+, app 3 500+ (`dart test` / `flutter test`); Flutter 3.47.9-en és 3.50.0-n is zöld. A CI Flutter 3.50.0-t / Dart 3.14.0-t rögzít.
 - **Idő a tesztekben:** a tesztek **a dologra várnak, nem időre**: `turnUntil` / `pumpUntil` / `pumpEventQueue` (`test/support/turns.dart`), `ManualTimers`, `FakeAsync`, beinjektált óra és szünet (`SyncEngine.pause`). A `test/no_real_waits_test.dart` őrző-teszt megbuktat minden nem nulla `Future.delayed`-et, `sleep`-et, valódi `Timer`-t és `Stopwatch`-ot (egyetlen indokolt kivétel).
 - **Kézzel írt minták:** `.ics` (Apple, Outlook, Google) és Google API JSON a `test/fixtures/` alatt; ezek **nem valódi exportok** – a minták az ismert alakot követik; valódi export bekerülhet mintának.
 - **Szándékos elrontás:** minden új logikához külön másolaton elrontott változatok (`mutate…` szkriptek a munkamenetekben); ami túlél, új tesztet vagy a felesleges kód törlését jelenti.
@@ -144,6 +145,7 @@ Az `update_service` kulcs nélkül, névtelenül kérdezi le a GitHub nyilvános
 | az alkalmazás indulása, a hibakampók | `lib/main.dart`, `lib/diag/guarded.dart`, `lib/data/startup.dart` |
 | a szolgáltatók (Riverpod) | `lib/providers.dart`, `lib/ai/ai_providers.dart`, `lib/sync/sync_controller.dart` |
 | a naptár nézetei és a szerkesztő | `lib/ui/home_page.dart`, `month_view.dart`, `time_grid.dart`, `agenda_view.dart`, `event_editor.dart` (+ `event_editor/`: mentés / törlés, színválasztó) |
+| a feladatok a naptárban, a feladat időpontja | a mag: `models.dart` (`TaskView.dueMinute`, `taskFields`, `clockText`, `parseClockText`), `task_structure.dart` (`compareTasks`, `openTasksByDay`); az app: `lib/providers.dart` (`tasksByDayProvider`), `lib/ui/day_utils.dart` (`dayEntries`, `startMinuteOn`: a nap közös sorrendje), `month_view.dart` (a sáv, a karika), `time_grid.dart` (a „feladat” sor, a blokk: `taskItemFor`), `agenda_view.dart`, `tasks_page.dart` (az Időpont gomb a szerkesztőben), `lib/ui/a11y.dart` (`spokenTask`), `lib/ui/format.dart` (`fmtTaskDue`) |
 | a gyors felvitel értelmezője | a mag: `quick_entry.dart` (a lépések: `quick_entry/`: ismétlődés, nap, idő, szótár, forrás) |
 | a navigáció, a töréspontok | `lib/ui/root_shell.dart`, `lib/ui/shell_tab.dart` (a fülek: az Asszisztens a „Több” alatt), `lib/ui/breakpoints.dart` |
 | az étkezés- és folyadéknapló | a mag: `intake.dart` (modell, ellenőrzés, napi összegek, célok, javaslatok, trend); az app: `lib/intake/` (szolgáltatók, műveletek Visszavonással), `lib/ui/intake/` (oldal, űrlapok, szövegek, trend), a célvonalas diagram: `lib/ui/charts.dart` |

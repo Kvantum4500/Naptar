@@ -271,6 +271,21 @@ Miért olyan a Kvantum Naptár, amilyen. Minden bejegyzés: **döntés** · **mi
 - **Másik út:** a fül kapjon más nevet; te „Napló” fület kértél.
 - **Következmény:** a Diagnosztika oldal, a jelentés, a törlés párbeszéde és a dokumentáció „Hibanapló”-t ír; a kódban a `diag` / `DiagLog` név marad.
 
+### 2026-11-29 – A nyitott, határidős feladat a határidejének napján látszik a naptár minden nézetében (felhasználó kérésére)
+- **Miért:** a Hónap, a Hét és a Nap nézet csak az eseményeket rajzolta ki, a feladat a napján nem látszott („A feladatok nem jelennek meg az adott napon”).
+- **Másik út:** csak egy szám a cellán („2 feladat”): a cím nem látszana, és a Héten / Napon nem lenne hely az időpontos feladatnak; a kész feladat is látszana áthúzva: zsúfoltabb nap, a kész feladatok helye a Feladatok fül; kipipálás a naptárból: a kipipálásnak ismétlődésnél, részfeladatnál és visszavonásnál külön szabályai vannak (`TaskOps`), ezt nem akartam kétszer megírni.
+- **Következmény:** csak a nyitott, határidős, önálló feladat kerül a napra (`openTasksByDay`, `tasksByDayProvider`; a részfeladat nem); a kész eltűnik; a lejárt a **saját napján** marad, hibaszínnel („lejárt” = a nap már elmúlt: a mai feladat ma még nem késik); a feladat **alakra is** különbözik az eseménytől (keret + pipadoboz, keskeny cellában üres karika), hogy ne csak a szín mondja meg; az ismétlődő feladatnak csak a soron következő napja látszik (nincs előre kiterjesztve); koppintásra a szerkesztő nyílik.
+
+### 2026-11-29 – A feladat időpontja: opcionális, lebegő `dueTime` mező, csak határidővel; a blokk hossza a becslés (felhasználó kérésére)
+- **Miért:** „a feladatot lehessen időponthoz rögzíteni, pl. délután 2”.
+- **Másik út:** a határidő időbélyeggé (zónával) alakítása: a meglévő feladatok és a régi appok a napot olvassák, eltörne; külön „időpontos feladat” fajta: a régi app nem ismerné fel, két lista lenne; az időpont a címbe írva: nem rendezhető, és nem látszik az órarácson.
+- **Következmény:** új rekordmező `dueTime` (`"HH:mm"`, falióra-idő zóna nélkül, a határidő napjához hasonlóan lebegő); a régi app nem mutatja, de a mezőnkénti összefésülésben megtartja; időpont csak határidővel él (a határidő törlése az időpontot is törli), az érvénytelen szöveget az olvasás eldobja (`TaskView.dueMinute`); a feladatnak nincs vége: az órarácson a blokk a becslésig tart (alap 30 perc, éjfélnél vágva); **a nap közös sorrendje** (`dayEntries`): egész napos események, aztán minden, aminek ideje van (azonos percben az esemény előbb), a végén az idő nélküli feladat; a Feladatok fül sorrendje (`compareTasks`): nyitott előbb, határidő, azonos napon az időpontos előbb, prioritás, cím.
+
+### 2026-11-29 – Nincs értesítés a feladat időpontjában; az AI nem kapja az időpontot; a gyors felvitelben az órás sor magától esemény marad
+- **Miért:** az időpont a feladat helyét jelöli a napon; a feladatoknak eddig sem volt emlékeztetőjük (a reggeli összefoglaló viszont kiírja az időpontot), és az AI-nak szóló adat szándékosan szűk (token-keret, adatminimalizálás).
+- **Másik út:** értesítés az időpontban (új ütemezés a feladatokra: külön kör); az időpont az AI adatában (a modell is tudná, de az AI-adat és a keret változatlan marad; ha később a tervezéshez kell, külön döntés); a gyors felvitelben minden órás sor feladat legyen (az „holnap 18:00 edzés” eddig is esemény volt, a szokás marad).
+- **Következmény:** a `tasksForTool` és a modellnek szánt szöveg változatlan (őr-teszt); a gyors felvitelben a feladat megtartja az órát („feladat: holnap délután 2 gyógyszer”), az órás sor magától továbbra is esemény – feladathoz a „feladat:” szó vagy a Feladat gomb kell (az értelmező korpusza rögzíti).
+
 ## Függő (próba, nem döntés)
 
 ### 2026-11-14 – A `material_ui`-ra áttérés: kipróbálva, nem épült be
