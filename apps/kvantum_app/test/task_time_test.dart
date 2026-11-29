@@ -128,6 +128,19 @@ void main() {
       expect(order(events, [task('éjfél', minute: 0)]), ['egész', 'éjfél']);
     });
 
+    test('the all-day events are in the order they began', () {
+      final events = [
+        occ('mai', day, day.add(const Duration(days: 1)), allDay: true),
+        occ(
+          'többnapos',
+          floating(2026, 11, 9),
+          floating(2026, 11, 13),
+          allDay: true,
+        ),
+      ];
+      expect(order(events, const []), ['többnapos', 'mai']);
+    });
+
     test('the tasks with no time come last, in the order they came in', () {
       final events = [
         occ('E', floating(2026, 11, 11, 23), floating(2026, 11, 12, 0, 30)),
@@ -151,6 +164,16 @@ void main() {
         occ('reggel', floating(2026, 11, 11, 6), floating(2026, 11, 11, 7)),
       ];
       expect(order(events, [task('T0', minute: 0)]), ['éjjel', 'T0', 'reggel']);
+    });
+
+    test('events at the same minute are in the order they began', () {
+      // (both are at 0:00 of the day: one began there, the other the evening
+      // before; the list has them the other way round)
+      final events = [
+        occ('éjfél', floating(2026, 11, 11, 0), floating(2026, 11, 11, 1)),
+        occ('éjjel', floating(2026, 11, 10, 22), floating(2026, 11, 11, 0, 30)),
+      ];
+      expect(order(events, const []), ['éjjel', 'éjfél']);
     });
 
     test('a task with nothing else on the day is the only row', () {
@@ -202,6 +225,25 @@ void main() {
         tz: 'America/New_York',
       );
       expect(startMinuteOn(o, day), 9 * 60);
+    });
+
+    test('is the last minute of the day for one that starts at 23:59', () {
+      final o = occ(
+        'E',
+        floating(2026, 11, 11, 23, 59),
+        floating(2026, 11, 12, 0, 30),
+      );
+      expect(startMinuteOn(o, day), 24 * 60 - 1);
+    });
+
+    test('is never past the last minute of the day', () {
+      // (an event of the day after, asked about this day)
+      final o = occ(
+        'E',
+        floating(2026, 11, 12, 0, 30),
+        floating(2026, 11, 12, 1),
+      );
+      expect(startMinuteOn(o, day), 24 * 60 - 1);
     });
   });
 
@@ -1124,6 +1166,23 @@ void main() {
         expect(labelIn(chip('a'), '08:05 Gyógyszer'), findsOneWidget);
         await seed(tester, 'b', 'Számla', due: nov11);
         expect(labelIn(chip('b'), 'Számla'), findsOneWidget);
+        await done(tester);
+      });
+
+      testWidgets('a bar in a cell with no room for the time has the title', (
+        tester,
+      ) async {
+        // (a cell of about 80 px: wide enough for a bar, not for "08:00 " in
+        // front of the title)
+        await boot(tester, home: const HomePage(), size: const Size(560, 1700));
+        await seed(tester, 'a', 'Gyógyszer', due: nov11, minute: 8 * 60);
+        expect(labelIn(chip('a'), 'Gyógyszer'), findsOneWidget);
+        expect(find.text('08:00 Gyógyszer'), findsNothing);
+        // ... and the time is still heard
+        expect(
+          find.bySemanticsLabel('Feladat: Gyógyszer, 08:00'),
+          findsOneWidget,
+        );
         await done(tester);
       });
 

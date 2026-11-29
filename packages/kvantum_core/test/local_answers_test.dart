@@ -421,6 +421,18 @@ void main() {
       expect(a.text, contains('• Határidős feladat: Beadandó'));
     });
 
+    test('midnight is a time like any other', () {
+      final a = day(
+        1,
+        [],
+        tasks: [task('1', 'Éjfél', due: floating(2026, 5, 5), minute: 0)],
+      );
+      expect(a.text, contains('• 00:00 Határidős feladat: Éjfél'));
+      // (what goes to the model is the same with or without it)
+      expect(a.modelText, contains('• Határidős feladat: Éjfél'));
+      expect(a.modelText, isNot(contains('00:00')));
+    });
+
     test('what goes to the model does not carry the time of a task', () {
       final timed = day(
         1,

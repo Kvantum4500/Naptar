@@ -391,6 +391,25 @@ void main() {
       await done(tester);
     });
 
+    testWidgets('it is the ring of the late task that is red, no other', (
+      tester,
+    ) async {
+      await boot(tester, size: const Size(360, 800));
+      final scheme = schemeOf(tester);
+      Color ringOf(String id) {
+        final w = tester.widget<Container>(
+          find.byKey(ValueKey('month-task-dot-$id')),
+        );
+        return ((w.decoration! as BoxDecoration).border! as Border).top.color;
+      }
+
+      expect(ringOf('t1'), scheme.error);
+      for (final id in ['t2', 't3', 't4']) {
+        expect(ringOf(id), scheme.primary, reason: id);
+      }
+      await done(tester);
+    });
+
     testWidgets('events first, then the rings; four marks, then "+N"', (
       tester,
     ) async {
