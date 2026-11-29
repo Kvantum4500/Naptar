@@ -341,6 +341,15 @@ final tasksProvider = StreamProvider<List<TaskView>>(
   }),
 );
 
+/// The open tasks that have a due date, by that day (a floating date): what
+/// the calendar views (month, week, day, the list) show on a day. A task that
+/// is done, deleted or without a due date is not in it, and neither is the
+/// item of a checklist (see [tasksProvider]); inside a day the order is that
+/// of [tasksProvider].
+final tasksByDayProvider = Provider<Map<DateTime, List<TaskView>>>(
+  (ref) => openTasksByDay(ref.watch(tasksProvider).value ?? const []),
+);
+
 /// The checklist of each task that has one: task id → its items, in the order
 /// they were added.
 final checklistsProvider = StreamProvider<Map<String, List<TaskView>>>(

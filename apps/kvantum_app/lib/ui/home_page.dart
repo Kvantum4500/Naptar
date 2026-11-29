@@ -22,6 +22,7 @@ import 'setup_card.dart';
 import 'shortcuts.dart';
 import 'swipe_nav.dart';
 import 'sync_status.dart';
+import 'tasks_page.dart' show openTaskEditor;
 import 'time_grid.dart';
 import 'unreadable_events_banner.dart';
 import 'workout_feedback.dart';
@@ -146,6 +147,7 @@ class _Calendar extends ConsumerWidget {
     _prefetch(ref, view, month, sel);
 
     Future<void> open(Occurrence o) => openEditor(context, ref, occurrence: o);
+    Future<void> openTask(TaskView t) => openTaskEditor(context, ref, task: t);
     void step(int dir) => _shift(ref, dir);
 
     final Widget body;
@@ -155,6 +157,7 @@ class _Calendar extends ConsumerWidget {
           onStep: step,
           child: MonthView(
             onOpen: open,
+            onOpenTask: openTask,
             onMore: (d) {
               _goto(ref, d);
               ref.read(viewModeProvider.notifier).set(CalView.day);
@@ -163,6 +166,7 @@ class _Calendar extends ConsumerWidget {
         );
         final list = _DayPanel(
           onOpen: open,
+          onOpenTask: openTask,
           onCreateAt: (s) => openEditor(context, ref, initialStart: s),
           // under the month grid a swipe moves the day, not the month
           onStep: (dir) => _goto(ref, sel.add(Duration(days: dir))),
@@ -193,6 +197,7 @@ class _Calendar extends ConsumerWidget {
             days: days,
             range: range,
             onOpen: open,
+            onOpenTask: openTask,
             onCreateAt: (s) => openEditor(context, ref, initialStart: s),
             onDayTap: (d) {
               _goto(ref, d);
@@ -208,6 +213,7 @@ class _Calendar extends ConsumerWidget {
             days: [range.first],
             range: range,
             onOpen: open,
+            onOpenTask: openTask,
             onCreateAt: (s) => openEditor(context, ref, initialStart: s),
           ),
         );
@@ -360,10 +366,12 @@ class _Banners extends StatelessWidget {
 class _DayPanel extends ConsumerWidget {
   const _DayPanel({
     required this.onOpen,
+    required this.onOpenTask,
     required this.onCreateAt,
     required this.onStep,
   });
   final OpenOccurrence onOpen;
+  final OpenTask onOpenTask;
   final void Function(DateTime wallStart) onCreateAt;
 
   /// A swipe over the day: the previous (-1) or the next (+1) day.
@@ -374,6 +382,7 @@ class _DayPanel extends ConsumerWidget {
     final day = ref.watch(selectedDayProvider);
     final range = ref.watch(dayRangeProvider);
     final count = ref.watch(monthOccurrencesProvider).value?[day]?.length ?? 0;
+    final tasks = ref.watch(tasksByDayProvider)[day]?.length ?? 0;
     final special = huDayInfo(day);
     return LayoutBuilder(
       builder: (context, c) => Column(
@@ -405,9 +414,13 @@ class _DayPanel extends ConsumerWidget {
                         ),
                       ),
                     Text(
-                      count == 0
+                      count == 0 && tasks == 0
                           ? 'Nincs esemény erre a napra.'
-                          : '$count esemény',
+                          : [
+                              if (count > 0) '$count esemény',
+                              if (tasks > 0) '$tasks feladat',
+                            ].join(' · '),
+                      key: const Key('day-count'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -423,6 +436,7 @@ class _DayPanel extends ConsumerWidget {
                 range: range,
                 showDayHeader: false,
                 onOpen: onOpen,
+                onOpenTask: onOpenTask,
                 onCreateAt: onCreateAt,
               ),
             ),

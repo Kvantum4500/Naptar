@@ -16,22 +16,43 @@ String spokenDay(DateTime d) =>
 /// "nincs esemény", "1 esemény", "3 esemény".
 String spokenCount(int n) => n == 0 ? 'nincs esemény' : '$n esemény';
 
-/// A day cell of the month grid: the weekday and date, how many events, a
-/// holiday or a moved working day, and whether it is today or belongs to
-/// another month than the one on show.
+/// "1 feladat", "3 feladat".
+String spokenTaskCount(int n) => '$n feladat';
+
+/// A day cell of the month grid: the weekday and date, how many events and
+/// tasks, a holiday or a moved working day, and whether it is today or belongs
+/// to another month than the one on show.
 String spokenCell({
   required DateTime day,
   required int events,
+  int tasks = 0,
   required bool today,
   required bool inMonth,
   HuDay? special,
 }) => [
   spokenDay(day),
   spokenCount(events),
+  if (tasks > 0) spokenTaskCount(tasks),
   if (special != null) special.label,
   if (today) 'ma',
   if (!inMonth) 'másik hónap',
 ].join(', ');
+
+/// How a task is read on the day it is due: "Feladat: Gyógyszer" ("Késésben
+/// lévő feladat: …" when it is overdue), with the day when [withDay] (in a
+/// week, where the column is not the day to the ear).
+String spokenTask(
+  TaskView t,
+  DateTime day, {
+  bool overdue = false,
+  bool withDay = false,
+}) {
+  final title = t.title.isEmpty ? '(nincs cím)' : t.title;
+  return [
+    '${overdue ? 'Késésben lévő feladat' : 'Feladat'}: $title',
+    if (withDay) spokenDay(day),
+  ].join(', ');
+}
 
 /// How an event is read on [day]: "Edzés, 09:00–10:30" (or "egész nap"; "tart
 /// tovább" for a day it only continues on).

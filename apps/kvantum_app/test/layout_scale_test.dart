@@ -236,6 +236,7 @@ void main() {
               range: DayRange(day, day.add(const Duration(days: 1))),
               showDayHeader: false,
               onOpen: (_) {},
+              onOpenTask: (_) {},
               onCreateAt: (_) {},
             ),
           ),

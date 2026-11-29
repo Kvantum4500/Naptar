@@ -56,6 +56,7 @@ class AgendaView extends ConsumerWidget {
     final range = ref.watch(agendaRangeProvider);
     final occ = ref.watch(rangeOccurrencesProvider(range)).value ?? const {};
     final tasks = ref.watch(tasksProvider).value ?? const <TaskView>[];
+    final tasksByDay = ref.watch(tasksByDayProvider);
     final today = ref.watch(todayProvider);
     final theme = Theme.of(context);
 
@@ -83,10 +84,7 @@ class AgendaView extends ConsumerWidget {
           if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
           return a.startUtc.compareTo(b.startUtc);
         });
-      final due = [
-        for (final t in tasks)
-          if (!t.done && t.due == d) t,
-      ];
+      final due = tasksByDay[d] ?? const <TaskView>[];
       final special = huDayInfo(d);
       // (a holiday is listed even when nothing else is on it)
       if (events.isEmpty && due.isEmpty && special == null) continue;

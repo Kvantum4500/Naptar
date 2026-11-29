@@ -6,6 +6,8 @@ TaskView task(
   Object? parent,
   Object? pos,
   Object? repeat,
+  Object? due,
+  bool done = false,
   bool deleted = false,
   String? title,
 }) => TaskView(
@@ -15,6 +17,8 @@ TaskView task(
       'parent': parent,
       'pos': pos,
       'repeat': repeat,
+      'due': due,
+      'done': done,
       'deleted': deleted,
     },
     ts: 1,
@@ -327,5 +331,56 @@ void main() {
         'Hetente (hétfő)',
       );
     });
+  });
+
+  group('the open tasks of a day', () {
+    final nov16 = d(2026, 11, 16);
+    final nov17 = d(2026, 11, 17);
+
+    test('an open task is on the day it is due, and nowhere else', () {
+      final byDay = openTasksByDay([
+        task('a', due: '2026-11-16'),
+        task('b', due: '2026-11-17'),
+      ]);
+      expect(byDay.keys.toSet(), {nov16, nov17});
+      expect(ids(byDay[nov16]!), ['a']);
+      expect(ids(byDay[nov17]!), ['b']);
+      expect(byDay[d(2026, 11, 18)], isNull);
+    });
+
+    test('a task that is done, deleted or has no day is on no day', () {
+      final byDay = openTasksByDay([
+        task('done', due: '2026-11-16', done: true),
+        task('gone', due: '2026-11-16', deleted: true),
+        task('undated'),
+        task('open', due: '2026-11-16'),
+      ]);
+      expect(ids(byDay[nov16]!), ['open']);
+      expect(byDay.length, 1);
+    });
+
+    test('something that is not a date is no day', () {
+      for (final v in ['holnap', '2026-13-45x', '', 5, true, '2026-11-1']) {
+        expect(openTasksByDay([task('a', due: v)]), isEmpty, reason: '$v');
+      }
+    });
+
+    test('the order of a day is the order the tasks came in', () {
+      final byDay = openTasksByDay([
+        task('c', due: '2026-11-16'),
+        task('x', due: '2026-11-17'),
+        task('a', due: '2026-11-16'),
+        task('b', due: '2026-11-16'),
+      ]);
+      expect(ids(byDay[nov16]!), ['c', 'a', 'b']);
+    });
+
+    test('the key is the date itself: midnight, UTC', () {
+      final key = openTasksByDay([task('a', due: '2026-11-16')]).keys.single;
+      expect(key.isUtc, isTrue);
+      expect(key, DateTime.utc(2026, 11, 16));
+    });
+
+    test('no tasks, no days', () => expect(openTasksByDay([]), isEmpty));
   });
 }

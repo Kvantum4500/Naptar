@@ -11,7 +11,7 @@ import 'a11y.dart';
 import 'day_utils.dart';
 import 'format.dart';
 import 'layout.dart';
-import 'month_view.dart' show OpenOccurrence;
+import 'month_view.dart' show OpenOccurrence, OpenTask;
 import 'palette.dart';
 import 'text_scale.dart';
 
@@ -25,12 +25,15 @@ double hourHeightOf(BuildContext context) =>
 const double _labelWidth = 52;
 
 /// Week / day view with an hour scale. [days] are floating dates (1 or 7).
+/// The open tasks due on a day are under the all-day events, in a row of their
+/// own.
 class TimeGrid extends ConsumerStatefulWidget {
   const TimeGrid({
     super.key,
     required this.days,
     required this.range,
     required this.onOpen,
+    required this.onOpenTask,
     required this.onCreateAt,
     this.onDayTap,
     this.showDayHeader = true,
@@ -39,6 +42,7 @@ class TimeGrid extends ConsumerStatefulWidget {
   final List<DateTime> days;
   final DayRange range;
   final OpenOccurrence onOpen;
+  final OpenTask onOpenTask;
 
   /// Floating wall-clock start (15 min snapped) of an empty slot the user tapped.
   final void Function(DateTime wallStart) onCreateAt;
@@ -88,10 +92,34 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
     _scroll.jumpTo(target.clamp(0, _scroll.position.maxScrollExtent));
   }
 
+  /// The tasks of one day for the strip: a week column has room for three
+  /// (then a link to the day), a single day for all of them.
+  Widget _tasksOf(List<TaskView> list, DateTime day, {required bool overdue}) {
+    final limit = widget.days.length > 1 ? 3 : list.length;
+    final more = list.length - limit;
+    return Column(
+      children: [
+        for (final t in list.take(limit))
+          _TaskBar(
+            task: t,
+            day: day,
+            overdue: overdue,
+            onOpen: widget.onOpenTask,
+          ),
+        if (more > 0)
+          _MoreLink(
+            count: more,
+            onTap: widget.onDayTap == null ? null : () => widget.onDayTap!(day),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final occ =
         ref.watch(rangeOccurrencesProvider(widget.range)).value ?? const {};
+    final tasksByDay = ref.watch(tasksByDayProvider);
     final scheme = Theme.of(context).colorScheme;
     final today = dateOnly(_nowWall());
     final hourH = hourHeightOf(context);
@@ -110,6 +138,14 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
         d: [...(occ[d] ?? const []).where((o) => o.allDay)],
     };
     final maxAllDay = allDay.values.fold<int>(
+      0,
+      (m, l) => l.length > m ? l.length : m,
+    );
+    // the open tasks due on each day (they have no time yet: in their row)
+    final tasks = <DateTime, List<TaskView>>{
+      for (final d in widget.days) d: tasksByDay[d] ?? const [],
+    };
+    final maxTasks = tasks.values.fold<int>(
       0,
       (m, l) => l.length > m ? l.length : m,
     );
@@ -191,11 +227,11 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
                   ),
                 ),
               ),
-            // ---- all-day strip
+            // ---- all-day strip: the all-day events, and under them the tasks
             // (in a short space - a small window, large text, a day panel
             // under a month - it takes at most half of what the header
             // leaves, and scrolls: the hours below are never squeezed out)
-            if (maxAllDay > 0)
+            if (maxAllDay > 0 || maxTasks > 0)
               ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: math.max(
@@ -211,48 +247,41 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
                         bottom: BorderSide(color: scheme.outlineVariant),
                       ),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Column(
                       children: [
-                        SizedBox(
-                          width: _labelWidth,
-                          child: const Padding(
-                            padding: EdgeInsets.only(top: 6, right: 6),
-                            child: GridLabelScale(
-                              child: Text(
-                                'egész nap',
-                                textAlign: TextAlign.right,
-                                style: TextStyle(fontSize: 10),
-                              ),
+                        if (maxAllDay > 0)
+                          _StripRow(
+                            label: 'egész nap',
+                            colW: colW,
+                            days: widget.days,
+                            cellFor: (d) => Column(
+                              children: [
+                                for (final o in allDay[d]!.take(3))
+                                  _AllDayBar(
+                                    o: o,
+                                    day: d,
+                                    onOpen: widget.onOpen,
+                                  ),
+                                if (allDay[d]!.length > 3)
+                                  Text(
+                                    '+${allDay[d]!.length - 3} további',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                        ),
-                        for (final d in widget.days)
-                          SizedBox(
-                            width: colW,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 2,
-                                horizontal: 1,
-                              ),
-                              child: Column(
-                                children: [
-                                  for (final o in allDay[d]!.take(3))
-                                    _AllDayBar(
-                                      o: o,
-                                      day: d,
-                                      onOpen: widget.onOpen,
-                                    ),
-                                  if (allDay[d]!.length > 3)
-                                    Text(
-                                      '+${allDay[d]!.length - 3} további',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: scheme.primary,
-                                      ),
-                                    ),
-                                ],
-                              ),
+                        if (maxTasks > 0)
+                          _StripRow(
+                            label: 'feladat',
+                            colW: colW,
+                            days: widget.days,
+                            cellFor: (d) => _tasksOf(
+                              tasks[d]!,
+                              d,
+                              overdue: d.isBefore(today),
                             ),
                           ),
                       ],
@@ -314,6 +343,147 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
           ],
         );
       },
+    );
+  }
+}
+
+/// One row of the strip over the hours: its label, and for each day what the
+/// day has in it.
+class _StripRow extends StatelessWidget {
+  const _StripRow({
+    required this.label,
+    required this.colW,
+    required this.days,
+    required this.cellFor,
+  });
+  final String label;
+  final double colW;
+  final List<DateTime> days;
+  final Widget Function(DateTime day) cellFor;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(
+        width: _labelWidth,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6, right: 6),
+          child: GridLabelScale(
+            child: Text(
+              label,
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 10),
+            ),
+          ),
+        ),
+      ),
+      for (final d in days)
+        SizedBox(
+          width: colW,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 1),
+            child: cellFor(d),
+          ),
+        ),
+    ],
+  );
+}
+
+/// "+N további" under the tasks of a day that did not fit; a tap opens the
+/// day (when there is a day view to open).
+class _MoreLink extends StatelessWidget {
+  const _MoreLink({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      '+$count további',
+      style: TextStyle(
+        fontSize: 10,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    );
+    if (onTap == null) return text;
+    return Semantics(
+      container: true,
+      button: true,
+      label: '$count további feladat, a nap megnyitása',
+      child: InkWell(
+        onTap: onTap,
+        child: ExcludeSemantics(child: text),
+      ),
+    );
+  }
+}
+
+/// A task due on the day, as a bar of the strip: an outline and a tick box in
+/// front of the title (it differs from an event by its shape, not only by its
+/// colour); in the colour of an error when [overdue].
+class _TaskBar extends StatelessWidget {
+  const _TaskBar({
+    required this.task,
+    required this.day,
+    required this.overdue,
+    required this.onOpen,
+  });
+  final TaskView task;
+  final DateTime day;
+  final bool overdue;
+  final OpenTask onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final edge = overdue ? scheme.error : scheme.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 1),
+      child: Semantics(
+        container: true,
+        button: true,
+        label: spokenTask(task, day, overdue: overdue, withDay: true),
+        child: SizedBox(
+          height: 18 * context.textFactor(),
+          width: double.infinity,
+          child: Material(
+            key: ValueKey('task-bar-${task.id}'),
+            color: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4),
+              side: BorderSide(color: edge),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onOpen(task),
+              child: ExcludeSemantics(
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 3, right: 2),
+                      child: Icon(
+                        Icons.check_box_outline_blank,
+                        size: context.scaled(11),
+                        color: edge,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        task.title.isEmpty ? '(nincs cím)' : task.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: scheme.onSurface),
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

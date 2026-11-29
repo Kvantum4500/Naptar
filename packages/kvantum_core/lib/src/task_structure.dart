@@ -37,6 +37,21 @@ Map<String, List<TaskView>> checklists(Iterable<TaskView> all) {
   return out;
 }
 
+/// The open tasks by the day they are due (a floating date): what a calendar
+/// shows on a day. A task that is done, deleted or has no due date is not in
+/// it. Hand it the tasks that stand on their own ([topLevelTasks]): an item of
+/// a checklist is no task of a day. The order inside a day is the order of
+/// [tasks].
+Map<DateTime, List<TaskView>> openTasksByDay(Iterable<TaskView> tasks) {
+  final out = <DateTime, List<TaskView>>{};
+  for (final t in tasks) {
+    final due = t.due;
+    if (t.done || t.deleted || due == null) continue;
+    (out[due] ??= []).add(t);
+  }
+  return out;
+}
+
 Set<String> _itemIds(List<TaskView> all) {
   final live = {
     for (final t in all)
