@@ -1,4 +1,5 @@
 import 'hu_calendar.dart';
+import 'models.dart' show clockText;
 import 'text_safety.dart';
 
 const _weekdays = [
@@ -50,9 +51,13 @@ class SummaryEvent {
 
 /// A task that is due on the day (or overdue).
 class SummaryTask {
-  const SummaryTask(this.title, {this.overdue = false});
+  const SummaryTask(this.title, {this.overdue = false, this.minute});
   final String title;
   final bool overdue;
+
+  /// The time of day the task is due at (minutes after midnight), if it has
+  /// one. Not told of a task that is overdue: its day is gone by.
+  final int? minute;
 }
 
 /// The text of one morning notification.
@@ -78,7 +83,8 @@ class DaySummary {
 ///
 /// Lines: the special day (holiday, working Saturday), the weather, the
 /// events (all-day first, then by time; at most [maxEvents]), the tasks (at
-/// most [maxTasks]). The titles are the user's own text: cleaned of control
+/// most [maxTasks]; a task with a time is told with it: "14:00 Feladat: …").
+/// The titles are the user's own text: cleaned of control
 /// and invisible characters and cut at [maxTitle].
 DaySummary? buildDaySummary({
   required DateTime day,
@@ -123,6 +129,8 @@ DaySummary? buildDaySummary({
     for (final t in tasks.take(maxTasks))
       t.overdue
           ? 'Feladat (lejárt): ${clean(t.title)}'
+          : t.minute != null
+          ? '${clockText(t.minute!)} Feladat: ${clean(t.title)}'
           : 'Feladat: ${clean(t.title)}',
     if (tasks.length > maxTasks) '+${tasks.length - maxTasks} további feladat',
   ];

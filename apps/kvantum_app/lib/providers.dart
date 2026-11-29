@@ -321,7 +321,8 @@ final taskOpsProvider = Provider<TaskOps>(
 );
 
 /// The tasks that stand on their own: open ones first (overdue, then by due
-/// date, priority), done ones last. The items of a checklist are not among
+/// date, on a day by time and priority; see [compareTasks]), done ones last.
+/// The items of a checklist are not among
 /// them (see [checklistsProvider]): every list that counts, shows or reminds
 /// of tasks wants the tasks, not their parts.
 final tasksProvider = StreamProvider<List<TaskView>>(
@@ -329,14 +330,7 @@ final tasksProvider = StreamProvider<List<TaskView>>(
     final list = topLevelTasks(
       [for (final r in recs) TaskView(r)].where((t) => !t.deleted),
     ).toList();
-    list.sort((a, b) {
-      if (a.done != b.done) return a.done ? 1 : -1;
-      final da = a.due, db = b.due;
-      if (da != null && db != null && da != db) return da.compareTo(db);
-      if ((da == null) != (db == null)) return da == null ? 1 : -1;
-      if (a.priority != b.priority) return b.priority.compareTo(a.priority);
-      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    });
+    list.sort(compareTasks);
     return list;
   }),
 );

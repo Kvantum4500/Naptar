@@ -200,6 +200,42 @@ void main() {
       ]);
     });
 
+    test('a task with a time is told with it, in front, like an event', () {
+      final s = buildDaySummary(
+        day: monday,
+        events: [ev('Edzés', 9, 0)],
+        tasks: const [
+          SummaryTask('Gyógyszer', minute: 14 * 60 + 5),
+          SummaryTask('Számla'),
+          SummaryTask('Éjféli', minute: 0),
+        ],
+      )!;
+      expect(s.body.split('\n'), [
+        '09:00 Edzés',
+        '14:05 Feladat: Gyógyszer',
+        'Feladat: Számla',
+        '00:00 Feladat: Éjféli',
+      ]);
+    });
+
+    test('an overdue task is told as overdue, with no time', () {
+      final s = buildDaySummary(
+        day: monday,
+        events: const [],
+        tasks: const [SummaryTask('Régi', overdue: true, minute: 600)],
+      )!;
+      expect(s.body, 'Feladat (lejárt): Régi');
+    });
+
+    test('the title of a task with a time is cleaned like any other', () {
+      final s = buildDaySummary(
+        day: monday,
+        events: const [],
+        tasks: [SummaryTask('Sor1\nSor2', minute: 600)],
+      )!;
+      expect(s.body, '10:00 Feladat: Sor1 Sor2');
+    });
+
     test('a night shift that began yesterday: until when', () {
       final s = buildDaySummary(
         day: monday,

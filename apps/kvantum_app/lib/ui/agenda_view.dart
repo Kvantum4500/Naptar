@@ -45,8 +45,10 @@ String agendaWhen(Occurrence o, DateTime day) {
 }
 
 /// The next [agendaDays] days as a list: for each day that has something, its
-/// events (all-day first, then by start) and the open tasks due on it. Overdue
-/// open tasks come first when the list reaches back to today.
+/// events and the open tasks due on it, in the order of the day (see
+/// [dayEntries]: all-day first, then what has a time, events and tasks
+/// together, then the tasks with no time). Overdue open tasks come first when
+/// the list reaches back to today.
 class AgendaView extends ConsumerWidget {
   const AgendaView({super.key, required this.onOpen});
   final OpenOccurrence onOpen;
@@ -79,21 +81,19 @@ class AgendaView extends ConsumerWidget {
       }
     }
     for (final d in days) {
-      final events = [...(occ[d] ?? const <Occurrence>[])]
-        ..sort((a, b) {
-          if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
-          return a.startUtc.compareTo(b.startUtc);
-        });
+      final events = occ[d] ?? const <Occurrence>[];
       final due = tasksByDay[d] ?? const <TaskView>[];
       final special = huDayInfo(d);
       // (a holiday is listed even when nothing else is on it)
       if (events.isEmpty && due.isEmpty && special == null) continue;
       children.add(_DayHeader(agendaDayTitle(d, today), special: special));
-      for (final o in events) {
-        children.add(_EventRow(o: o, day: d, onOpen: onOpen));
-      }
-      for (final t in due) {
-        children.add(_TaskRow(task: t));
+      for (final e in dayEntries(d, events, due)) {
+        final t = e.task;
+        children.add(
+          t != null
+              ? _TaskRow(task: t)
+              : _EventRow(o: e.event!, day: d, onOpen: onOpen),
+        );
       }
     }
 
@@ -230,7 +230,9 @@ class _TaskRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
-    final due = task.due == null ? '' : ', határidő: ${fmtDate(task.due!)}';
+    final minute = task.dueMinute;
+    final dueText = fmtTaskDue(task);
+    final due = task.due == null ? '' : ', határidő: $dueText';
     return Semantics(
       container: true,
       button: true,
@@ -248,11 +250,22 @@ class _TaskRow extends ConsumerWidget {
               children: [
                 SizedBox(
                   width: _whenWidth(context),
-                  child: Icon(
-                    Icons.check_box_outline_blank,
-                    size: 20,
-                    color: overdue ? scheme.error : scheme.onSurfaceVariant,
-                  ),
+                  // the time of a task that has one, as for an event; else
+                  // the tick box
+                  child: minute != null && !overdue
+                      ? Text(
+                          clockText(minute),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        )
+                      : Icon(
+                          Icons.check_box_outline_blank,
+                          size: 20,
+                          color: overdue
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
+                        ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -262,7 +275,7 @@ class _TaskRow extends ConsumerWidget {
                         TextSpan(text: task.title),
                         if (overdue && task.due != null)
                           TextSpan(
-                            text: '  ·  határidő: ${fmtDate(task.due!)}',
+                            text: '  ·  határidő: $dueText',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.error,
                             ),

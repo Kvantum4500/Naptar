@@ -665,12 +665,90 @@ void main() {
       const Case('holnapig válaszolni', t, 'Válaszolni', date: '2026-11-17'),
       const Case('fogorvos', t, 'Fogorvos'),
       const Case('iPhone 15 pro vásárlása', t, 'IPhone 15 pro vásárlása'),
+      // a task keeps the hour the line says: it is due at that time
       const Case(
         'feladat: holnap 18:00 felhívni Annát',
         t,
         'Felhívni Annát',
         date: '2026-11-17',
-        note: 'nincs időpontja',
+        start: '18:00',
+      ),
+      const Case(
+        'feladat: holnap délután 2 gyógyszer',
+        t,
+        'Gyógyszer',
+        date: '2026-11-17',
+        start: '14:00',
+      ),
+      const Case(
+        'feladat: holnap 14:00 gyógyszer',
+        t,
+        'Gyógyszer',
+        date: '2026-11-17',
+        start: '14:00',
+      ),
+      const Case(
+        'határidő: péntek 10:00 jelentés',
+        t,
+        'Jelentés',
+        date: '2026-11-20',
+        start: '10:00',
+      ),
+      const Case(
+        'péntekig 12:00 beadandó',
+        t,
+        'Beadandó',
+        date: '2026-11-20',
+        start: '12:00',
+      ),
+      // (an hour without a day: today, when it is still ahead)
+      const Case(
+        'feladat: 18:00 felhívni Annát',
+        t,
+        'Felhívni Annát',
+        date: '2026-11-16',
+        start: '18:00',
+      ),
+      // (… and tomorrow, when it has gone by - the line says so)
+      const Case(
+        'feladat: 9:00 felhívni Annát',
+        t,
+        'Felhívni Annát',
+        date: '2026-11-17',
+        start: '09:00',
+        note: 'holnapra vettem',
+      ),
+      const Case(
+        'feladat: holnap fél 3 gyógyszer',
+        t,
+        'Gyógyszer',
+        date: '2026-11-17',
+        start: '14:30',
+        note: 'délutáninak vettem',
+      ),
+      const Case(
+        'teendő: holnap 2 órakor orvos',
+        t,
+        'Orvos',
+        date: '2026-11-17',
+        start: '14:00',
+        note: 'délutáninak vettem',
+      ),
+      // a task that repeats keeps its hour for every round
+      const Case(
+        'feladat: minden hétfőn 7:00 gyógyszer',
+        t,
+        'Gyógyszer',
+        date: '2026-11-23',
+        start: '07:00',
+        rrule: 'FREQ=WEEKLY;BYDAY=MO',
+      ),
+      // all day is no time of day
+      const Case(
+        'feladat: holnap egész nap takarítás',
+        t,
+        'Takarítás',
+        date: '2026-11-17',
       ),
       const Case(
         'esemény: karácsonyi vásár',
@@ -684,6 +762,70 @@ void main() {
     for (final c in cases) {
       test(c.input, () => check(c));
     }
+  });
+
+  group('the hour of a task', () {
+    test('is not made up: the line without an hour gives none', () {
+      for (final line in [
+        'feladat: holnap gyógyszer',
+        'tejet venni holnap',
+        'tejet venni',
+        'péntekig számla befizetése',
+        'feladat: holnap egész nap takarítás',
+      ]) {
+        final q = parseQuickEntry(line, now: now);
+        expect(q.kind, QuickKind.task, reason: line);
+        expect(q.startMinute, isNull, reason: line);
+      }
+    });
+
+    test('is no longer a thing to apologise for', () {
+      final q = parseQuickEntry(
+        'feladat: holnap 18:00 felhívni Annát',
+        now: now,
+      );
+      expect(q.assumptions, isEmpty);
+      for (final a in q.assumptions) {
+        expect(a, isNot(contains('nincs időpontja')));
+      }
+    });
+
+    test('has no length: only an event has one', () {
+      final q = parseQuickEntry('feladat: holnap 18:00-19:30 edzés', now: now);
+      expect(q.kind, QuickKind.task);
+      expect(q.startMinute, 18 * 60);
+      expect(q.durationMinutes, isNull);
+      expect(q.allDay, isFalse);
+      expect(q.end, q.start!.add(const Duration(hours: 1)));
+    });
+
+    test('goes with the entry when it is turned into an event', () {
+      final q = parseQuickEntry('feladat: holnap 14:00 gyógyszer', now: now);
+      final ev = q.withKind(QuickKind.event);
+      expect(ev.kind, QuickKind.event);
+      expect(ev.startMinute, 14 * 60);
+      expect(ev.date, q.date);
+      expect(ev.allDay, isFalse);
+      // (an event with no length said is an hour)
+      expect(ev.start, floating(2026, 11, 17, 14));
+      expect(ev.end, floating(2026, 11, 17, 15));
+    });
+
+    test('goes with the entry when an event is turned into a task', () {
+      final q = parseQuickEntry('holnap 18:00 edzés', now: now);
+      expect(q.kind, QuickKind.event);
+      final task = q.withKind(QuickKind.task);
+      expect(task.kind, QuickKind.task);
+      expect(task.startMinute, 18 * 60);
+      expect(task.date, floating(2026, 11, 17));
+    });
+
+    test('a task with no hour turned into an event is an all-day one', () {
+      final q = parseQuickEntry('feladat: holnap gyógyszer', now: now);
+      final ev = q.withKind(QuickKind.event);
+      expect(ev.startMinute, isNull);
+      expect(ev.start, isNull);
+    });
   });
 
   group('how long', () {

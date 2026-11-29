@@ -106,6 +106,32 @@ void main() {
       expect(when(parse('nov. 20-ig jelentés')), 'Határidő: péntek, nov. 20.');
     });
 
+    test('a task with a time: the deadline, then the time', () {
+      expect(
+        when(parse('feladat: holnap délután 2 gyógyszer')),
+        'Határidő: holnap · péntek, nov. 13. · 14:00',
+      );
+      expect(
+        when(parse('határidő: nov. 20. 10:00 jelentés')),
+        'Határidő: péntek, nov. 20. · 10:00',
+      );
+      expect(
+        when(parse('feladat: holnap 9:05 gyógyszer')),
+        'Határidő: holnap · péntek, nov. 13. · 09:05',
+      );
+    });
+
+    test('a task with no hour says only the day', () {
+      expect(
+        when(parse('feladat: holnap egész nap takarítás')),
+        'Határidő: holnap · péntek, nov. 13.',
+      );
+      expect(
+        when(parse('feladat: holnap gyógyszer')),
+        'Határidő: holnap · péntek, nov. 13.',
+      );
+    });
+
     test('another year is named', () {
       final e = QuickEntry(
         kind: QuickKind.event,
@@ -253,12 +279,63 @@ void main() {
         expect(t.due, today);
       });
 
-      test('an event turned into a task keeps the day', () async {
+      test('an event turned into a task keeps the day and the time', () async {
         final entry = parse('holnap 18:00 edzés').withKind(QuickKind.task);
         final made = await c.read(quickEntryOpsProvider).create(entry);
         final t = TaskView((await records.get(kindTask, made.id))!);
         expect(t.due, floating(2026, 11, 13));
+        expect(t.dueMinute, 18 * 60);
+        expect(
+          made.message,
+          'Feladat felvéve: Edzés – Határidő: holnap · péntek, nov. 13. · 18:00',
+        );
         expect(await events.all(), isEmpty);
+      });
+
+      test('with an hour is stored with its time', () async {
+        final made = await make('feladat: holnap délután 2 gyógyszer');
+        final record = (await records.get(kindTask, made.id))!;
+        final t = TaskView(record);
+        expect(made.kind, QuickKind.task);
+        expect(t.title, 'Gyógyszer');
+        expect(t.due, floating(2026, 11, 13));
+        expect(t.dueMinute, 14 * 60);
+        expect(record['dueTime'], '14:00');
+        expect(
+          made.message,
+          'Feladat felvéve: Gyógyszer – '
+          'Határidő: holnap · péntek, nov. 13. · 14:00',
+        );
+      });
+
+      test('with no hour has no time', () async {
+        final made = await make('feladat: holnap gyógyszer');
+        final record = (await records.get(kindTask, made.id))!;
+        expect(TaskView(record).dueMinute, isNull);
+        expect(record['dueTime'], isNull);
+      });
+
+      test('that repeats keeps its hour', () async {
+        final made = await make('feladat: minden nap 7:00 gyógyszer');
+        final t = TaskView((await records.get(kindTask, made.id))!);
+        expect(t.repeatRule, 'FREQ=DAILY');
+        expect(t.dueMinute, 7 * 60);
+      });
+
+      test('an hour with no day is no time (a task has a day first)', () async {
+        final made = await c
+            .read(quickEntryOpsProvider)
+            .create(
+              const QuickEntry(
+                kind: QuickKind.task,
+                title: 'Hosszú',
+                startMinute: 600,
+              ),
+            );
+        final record = (await records.get(kindTask, made.id))!;
+        expect(TaskView(record).due, isNull);
+        expect(TaskView(record).dueMinute, isNull);
+        expect(record['dueTime'], isNull);
       });
 
       test('is taken back, and is deleted', () async {
@@ -583,7 +660,11 @@ void main() {
         await type(tester, 'holnap 18:00 edzés');
         await tapKey(tester, 'quick-kind-task');
         expect(kindSelected(tester, QuickKind.task), isTrue);
-        expect(textOf('quick-when'), 'Határidő: holnap · péntek, nov. 13.');
+        // (the hour of the line is the time the task is due at)
+        expect(
+          textOf('quick-when'),
+          'Határidő: holnap · péntek, nov. 13. · 18:00',
+        );
         await tapKey(tester, 'quick-kind-event');
         expect(kindSelected(tester, QuickKind.event), isTrue);
         expect(textOf('quick-when'), 'Holnap · péntek, nov. 13. · 18:00–19:00');
@@ -814,6 +895,53 @@ void main() {
     });
 
     group('Szerkesztés…', () {
+      testWidgets('opens the task editor with the time of the task', (
+        tester,
+      ) async {
+        await boot(tester);
+        await open(tester);
+        await type(tester, 'feladat: holnap délután 2 gyógyszer');
+        await tapKey(tester, 'quick-edit');
+        expect(find.byKey(const Key('quick-text')), findsNothing);
+        expect(find.text('Új feladat'), findsOneWidget);
+        expect(find.text('Gyógyszer'), findsOneWidget);
+        // the time button says the time
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('task-time')),
+            matching: find.text('14:00'),
+          ),
+          findsOneWidget,
+        );
+        // nothing is stored until the editor says so
+        expect(await run(tester, () => records.all(kindTask)), isEmpty);
+        await tester.tap(find.text('Mentés'));
+        await tester.pumpAndSettle();
+        final t = TaskView(
+          (await run(tester, () => records.all(kindTask))).single,
+        );
+        expect(t.title, 'Gyógyszer');
+        expect(t.due, floating(2026, 11, 13));
+        expect(t.dueMinute, 14 * 60);
+        await shutdown(tester, db);
+      });
+
+      testWidgets('a task with no hour arrives with no time', (tester) async {
+        await boot(tester);
+        await open(tester);
+        await type(tester, 'feladat: holnap gyógyszer');
+        await tapKey(tester, 'quick-edit');
+        expect(find.text('Új feladat'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('task-time')),
+            matching: find.text('Időpont'),
+          ),
+          findsOneWidget,
+        );
+        await shutdown(tester, db);
+      });
+
       testWidgets('opens the editor with the event filled in', (tester) async {
         await boot(tester);
         await open(tester);

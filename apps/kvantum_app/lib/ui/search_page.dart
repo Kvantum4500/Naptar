@@ -366,7 +366,7 @@ class _TaskTile extends ConsumerWidget {
       ),
       subtitle: Text(
         [
-          if (task.due != null) 'Határidő: ${fmtDate(task.due!)}',
+          if (task.due != null) 'Határidő: ${fmtTaskDue(task)}',
           if (task.done) 'kész',
         ].join(' · '),
       ),

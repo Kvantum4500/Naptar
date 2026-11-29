@@ -40,7 +40,8 @@ String spokenCell({
 
 /// How a task is read on the day it is due: "Feladat: Gyógyszer" ("Késésben
 /// lévő feladat: …" when it is overdue), with the day when [withDay] (in a
-/// week, where the column is not the day to the ear).
+/// week, where the column is not the day to the ear), and the time when it
+/// has one: "Feladat: Gyógyszer, 14:00".
 String spokenTask(
   TaskView t,
   DateTime day, {
@@ -48,9 +49,11 @@ String spokenTask(
   bool withDay = false,
 }) {
   final title = t.title.isEmpty ? '(nincs cím)' : t.title;
+  final minute = t.dueMinute;
   return [
     '${overdue ? 'Késésben lévő feladat' : 'Feladat'}: $title',
     if (withDay) spokenDay(day),
+    if (minute != null) clockText(minute),
   ].join(', ');
 }
 

@@ -68,6 +68,20 @@ DateTime? _parseYmd(Object? v) {
       : DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
 }
 
+/// "14:30": a time of day (minutes after midnight, 0..1439) the way it is
+/// written in a record and on the screen.
+String clockText(int minute) =>
+    '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
+
+/// The minute of the day a record's "14:30" says (870), or null for anything
+/// that is not a time of day in exactly that form (a missing value, a number,
+/// "7:5", "24:00", "14:60").
+int? parseClockText(Object? v) {
+  if (v is! String) return null;
+  final m = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').firstMatch(v);
+  return m == null ? null : int.parse(m[1]!) * 60 + int.parse(m[2]!);
+}
+
 int? _intIn(Object? v, int lo, int hi) {
   // (an infinite number, "1e999" in a file, has no integer: toInt() would throw)
   final n = v is num && v.isFinite ? v.toInt() : null;
@@ -85,6 +99,12 @@ class TaskView {
 
   /// Due date (floating date) or null.
   DateTime? get due => _parseYmd(record['due']);
+
+  /// The time of day the task is due at, as minutes after midnight (a floating
+  /// time like [due], no time zone), or null. A time needs its day: a task
+  /// with no [due] has none, even if the record still carries one (a device
+  /// that does not know the time may have taken the day away).
+  int? get dueMinute => due == null ? null : parseClockText(record['dueTime']);
 
   /// Estimated minutes, null when unknown.
   int? get estimateMin => _intIn(record['estimateMin'], 1, 24 * 60);
@@ -128,6 +148,7 @@ Map<String, Object?> taskFields({
   required String title,
   String notes = '',
   DateTime? due,
+  int? dueMinute,
   int? estimateMin,
   int priority = 2,
   int energyNeed = 3,
@@ -138,6 +159,12 @@ Map<String, Object?> taskFields({
 }) {
   final t = title.trim();
   if (t.isEmpty) throw ArgumentError('A feladat címe nem lehet üres.');
+  if (dueMinute != null) {
+    if (dueMinute < 0 || dueMinute >= 24 * 60) {
+      throw ArgumentError('Az időpont 00:00 és 23:59 között lehet.');
+    }
+    if (due == null) throw ArgumentError('Az időponthoz határidő kell.');
+  }
   if (priority < 1 || priority > 3) throw ArgumentError('Prioritás: 1–3.');
   if (energyNeed < 1 || energyNeed > 5) {
     throw ArgumentError('Energiaigény: 1–5.');
@@ -163,6 +190,8 @@ Map<String, Object?> taskFields({
     'title': t,
     'notes': notes.trim(),
     'due': due == null ? null : _ymd(due),
+    // (written when there is none, too: taking the time away must sync)
+    'dueTime': dueMinute == null ? null : clockText(dueMinute),
     'estimateMin': estimateMin,
     'priority': priority,
     'energyNeed': energyNeed,

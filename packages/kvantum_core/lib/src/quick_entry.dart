@@ -39,7 +39,9 @@ class QuickEntry {
   /// Floating date: the day of the event, or the due date of the task.
   final DateTime? date;
 
-  /// Minutes after midnight; null for an all-day event and for a task.
+  /// Minutes after midnight: when an event starts, the time of day a task is
+  /// due at; null for an all-day event, and for a task or an event the line
+  /// gave no hour.
   final int? startMinute;
 
   /// Length of an event with a time (60 when the line says nothing).
@@ -58,7 +60,8 @@ class QuickEntry {
   bool get hasTitle => title.isNotEmpty;
   bool get repeats => rrule != null;
 
-  /// Floating start of a timed event.
+  /// Floating start of a timed event (a task with a time has the same: its
+  /// time on its day).
   DateTime? get start => date == null || startMinute == null
       ? null
       : date!.add(Duration(minutes: startMinute!));
@@ -168,9 +171,6 @@ QuickEntry parseQuickEntry(String input, {required DateTime now}) {
       kind = QuickKind.task;
     }
   }
-  if (kind == QuickKind.task && timed) {
-    notes.add('A feladatnak nincs időpontja, csak határideje.');
-  }
   if (kind == QuickKind.event && date == null) {
     date = today;
     notes.add('Nincs dátum, ezért a mai napra vettem.');
@@ -193,7 +193,7 @@ QuickEntry parseQuickEntry(String input, {required DateTime now}) {
     kind: kind,
     title: title,
     date: anchor,
-    startMinute: isEvent && timed ? startMin : null,
+    startMinute: timed ? startMin : null,
     durationMinutes: isEvent && timed ? (duration ?? 60) : null,
     allDay: isEvent && !timed,
     rrule: repeat == null || anchor == null

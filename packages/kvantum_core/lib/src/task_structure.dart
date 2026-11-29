@@ -37,6 +37,24 @@ Map<String, List<TaskView>> checklists(Iterable<TaskView> all) {
   return out;
 }
 
+/// The order of the task lists: open before done; by the day due (no day
+/// last); inside a day the tasks with a time first, by that time; then the
+/// higher priority; then by title.
+int compareTasks(TaskView a, TaskView b) {
+  if (a.done != b.done) return a.done ? 1 : -1;
+  final da = a.due, db = b.due;
+  if (da != null && db != null && da != db) return da.compareTo(db);
+  if ((da == null) != (db == null)) return da == null ? 1 : -1;
+  final ma = a.dueMinute, mb = b.dueMinute;
+  if (ma != mb) {
+    if (ma == null) return 1;
+    if (mb == null) return -1;
+    return ma.compareTo(mb);
+  }
+  if (a.priority != b.priority) return b.priority.compareTo(a.priority);
+  return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+}
+
 /// The open tasks by the day they are due (a floating date): what a calendar
 /// shows on a day. A task that is done, deleted or has no due date is not in
 /// it. Hand it the tasks that stand on their own ([topLevelTasks]): an item of

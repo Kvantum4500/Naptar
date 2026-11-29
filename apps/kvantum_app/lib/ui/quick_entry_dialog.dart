@@ -90,6 +90,7 @@ Future<void> _openEditor(
       ref,
       initialTitle: e.title,
       initialDue: e.date,
+      initialMinute: e.date == null ? null : e.startMinute,
       initialRule: e.date == null ? null : e.rrule,
     );
     return;

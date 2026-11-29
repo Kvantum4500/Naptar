@@ -141,9 +141,21 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
       0,
       (m, l) => l.length > m ? l.length : m,
     );
-    // the open tasks due on each day (they have no time yet: in their row)
+    // the open tasks due on each day: those with a time are blocks of the hour
+    // grid, those without one are in the row of the strip
+    final timedTasks = <DateTime, List<TaskView>>{
+      for (final d in widget.days)
+        d: [
+          for (final t in tasksByDay[d] ?? const <TaskView>[])
+            if (t.dueMinute != null) t,
+        ],
+    };
     final tasks = <DateTime, List<TaskView>>{
-      for (final d in widget.days) d: tasksByDay[d] ?? const [],
+      for (final d in widget.days)
+        d: [
+          for (final t in tasksByDay[d] ?? const <TaskView>[])
+            if (t.dueMinute == null) t,
+        ],
     };
     final maxTasks = tasks.values.fold<int>(
       0,
@@ -330,8 +342,11 @@ class _TimeGridState extends ConsumerState<TimeGrid> {
                             items: (occ[d] ?? const [])
                                 .where((o) => !o.allDay)
                                 .toList(),
+                            tasks: timedTasks[d]!,
+                            overdue: d.isBefore(today),
                             nowWall: d == today ? _nowWall() : null,
                             onOpen: widget.onOpen,
+                            onOpenTask: widget.onOpenTask,
                             onCreateAt: widget.onCreateAt,
                           ),
                         ),
@@ -546,14 +561,28 @@ DayItem<Occurrence>? dayItemFor(
   return DayItem(o, sm.clamp(0, 24 * 60), em.clamp(0, 24 * 60));
 }
 
+/// The place of a task that has a time on the hour grid: from its time for
+/// its estimated length (half an hour when it has none), cut off at midnight.
+DayItem<Object> taskItemFor(TaskView t) {
+  final start = t.dueMinute!;
+  return DayItem<Object>(
+    t,
+    start,
+    math.min(start + (t.estimateMin ?? 30), 24 * 60),
+  );
+}
+
 class _DayColumn extends StatelessWidget {
   const _DayColumn({
     required this.day,
     required this.width,
     required this.hourHeight,
     required this.items,
+    required this.tasks,
+    required this.overdue,
     required this.nowWall,
     required this.onOpen,
+    required this.onOpenTask,
     required this.onCreateAt,
   });
 
@@ -561,15 +590,24 @@ class _DayColumn extends StatelessWidget {
   final double width;
   final double hourHeight;
   final List<Occurrence> items;
+
+  /// The open tasks due on the day that have a time of day.
+  final List<TaskView> tasks;
+
+  /// Whether the day is gone by: the tasks due on it are late.
+  final bool overdue;
   final DateTime? nowWall;
   final OpenOccurrence onOpen;
+  final OpenTask onOpenTask;
   final void Function(DateTime) onCreateAt;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final placed = layoutDay<Occurrence>([
+    // events and tasks side by side where they overlap
+    final placed = layoutDay<Object>([
       for (final o in items) ?dayItemFor(o, day),
+      for (final t in tasks) taskItemFor(t),
     ]);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -621,8 +659,123 @@ class _DayColumn extends StatelessWidget {
     );
   }
 
-  Widget _block(BuildContext context, Placed<Occurrence> p) {
-    final o = p.item.data;
+  Widget _block(BuildContext context, Placed<Object> p) {
+    final data = p.item.data;
+    return data is TaskView
+        ? _taskBlock(context, p, data)
+        : _eventBlock(context, p, data as Occurrence);
+  }
+
+  /// A task with a time: an outlined block with a tick box (it differs from an
+  /// event by its shape, not only by its colour), the title and, where there
+  /// is room, the time.
+  Widget _taskBlock(BuildContext context, Placed<Object> p, TaskView t) {
+    final scheme = Theme.of(context).colorScheme;
+    final edge = overdue ? scheme.error : scheme.primary;
+    final titleH = context.scaled(_titleSize) * _lineHeight;
+    final timeH = context.scaled(_timeSize) * _lineHeight;
+    final top = p.item.startMin / 60 * hourHeight;
+    final h = math.max(
+      ((p.item.endMin - p.item.startMin).clamp(20, 24 * 60)) / 60 * hourHeight,
+      titleH + _padding + 1,
+    );
+    final inner = h - 1 - _padding;
+    final titleLines = (inner / titleH).floor().clamp(1, 2);
+    final colW = (width - 3) / p.columns;
+    // "14:00" is about three times its font size wide
+    final timeW = context.scaled(_timeSize) * 3.2;
+    final showTime =
+        inner >= titleLines * titleH + timeH && colW - 1.5 - 8 >= timeW;
+    // The tick box only where it leaves a few letters of the title: side by
+    // side with others in a narrow column (a week on a phone) a block is a few
+    // pixels wide, and the outline says what it is.
+    final iconSize = context.scaled(11);
+    final showIcon = colW - 1.5 - 8 >= iconSize + 3 + 12;
+    final title = Text(
+      t.title.isEmpty ? '(nincs cím)' : t.title,
+      maxLines: titleLines,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: _titleSize,
+        height: _lineHeight,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurface,
+      ),
+    );
+    return Positioned(
+      top: top,
+      left: 1.5 + p.column * colW,
+      width: colW - 1.5,
+      height: h - 1,
+      child: Semantics(
+        container: true,
+        button: true,
+        label: spokenTask(t, day, overdue: overdue, withDay: true),
+        child: Material(
+          key: ValueKey('task-block-${t.id}'),
+          color: scheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(5),
+            side: BorderSide(color: edge, width: 1.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onOpenTask(t),
+            child: ExcludeSemantics(
+              // (a safety net: what does not fit is cut off, not reported)
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topLeft,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (showIcon)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 1,
+                                  right: 3,
+                                ),
+                                child: Icon(
+                                  Icons.check_box_outline_blank,
+                                  size: iconSize,
+                                  color: edge,
+                                ),
+                              ),
+                              Expanded(child: title),
+                            ],
+                          )
+                        else
+                          title,
+                        if (showTime)
+                          Text(
+                            clockText(t.dueMinute!),
+                            style: TextStyle(
+                              fontSize: _timeSize,
+                              height: _lineHeight,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _eventBlock(BuildContext context, Placed<Object> p, Occurrence o) {
     final bg = eventColor(o.colorId);
     // What fits is decided by the height of the lines at the user's text size
     // (an hour-long block holds a two-line title and the time; a 45-minute one

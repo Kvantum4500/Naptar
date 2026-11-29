@@ -29,7 +29,8 @@ class DayContent {
 /// What today and the next [days] days hold (every day, empty ones too):
 ///
 ///  * events: every occurrence that touches the day (in [tzid]);
-///  * tasks: the open ones due on the day; on today also the overdue ones;
+///  * tasks: the open ones due on the day (those with a time first, by time);
+///    on today also the overdue ones;
 ///  * the special day (holiday, working Saturday).
 List<DayContent> dayContents({
   required DateTime nowUtc,
@@ -63,6 +64,22 @@ List<DayContent> dayContents({
     for (var i = 0; i <= days; i++)
       () {
         final day = today.add(Duration(days: i));
+        // the tasks due on the day: those with a time first, by time (the
+        // place in the list is the last word: a sort is not stable)
+        final due = [
+          for (final t in open)
+            if (dateOnly(t.due!) == day) t,
+        ];
+        final dueOrder = {for (final (n, t) in due.indexed) t: n};
+        due.sort((a, b) {
+          final ma = a.dueMinute, mb = b.dueMinute;
+          if (ma != mb) {
+            if (ma == null) return 1;
+            if (mb == null) return -1;
+            return ma.compareTo(mb);
+          }
+          return dueOrder[a]!.compareTo(dueOrder[b]!);
+        });
         final overdue = i == 0
             ? ([
                 for (final t in open)
@@ -74,8 +91,7 @@ List<DayContent> dayContents({
           events: touching[day] ?? const [],
           tasks: [
             for (final t in overdue) SummaryTask(t.title, overdue: true),
-            for (final t in open)
-              if (dateOnly(t.due!) == day) SummaryTask(t.title),
+            for (final t in due) SummaryTask(t.title, minute: t.dueMinute),
           ],
           special: huDayInfo(day),
         );

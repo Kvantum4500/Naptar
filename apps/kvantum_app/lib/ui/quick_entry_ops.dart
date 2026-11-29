@@ -57,13 +57,15 @@ class QuickCreated {
 
 /// When an entry is, in words: "Holnap · péntek, nov. 13. · 18:00–19:00",
 /// "Ma · csütörtök, nov. 12. · egész nap", "Határidő: holnap · péntek, nov.
-/// 13.", "Határidő nélkül". [today] is the display-zone day.
+/// 13." ("… · 14:00" when the task has a time), "Határidő nélkül". [today] is
+/// the display-zone day.
 String quickWhen(QuickEntry e, DateTime today) {
   final date = e.date;
   if (e.kind == QuickKind.task) {
-    return date == null
-        ? 'Határidő nélkül'
-        : 'Határidő: ${_day(date, today).toLowerCase()}';
+    if (date == null) return 'Határidő nélkül';
+    final minute = e.startMinute;
+    return 'Határidő: ${_day(date, today).toLowerCase()}'
+        '${minute == null ? '' : ' · ${clockText(minute)}'}';
   }
   if (date == null) return 'Nincs időpont';
   if (e.allDay || e.startMinute == null) {
@@ -152,6 +154,8 @@ class QuickEntryOps {
     final fields = taskFields(
       title: entry.title,
       due: entry.date,
+      // a time of day needs its day
+      dueMinute: entry.date == null ? null : entry.startMinute,
       // a rule is anchored on the due date: without one there is none
       repeat: entry.date == null ? null : entry.rrule,
     );

@@ -125,7 +125,7 @@ class _TaskTile extends ConsumerWidget {
         ref.watch(checklistsProvider).value?[task.id] ?? const <TaskView>[];
     final rule = task.repeatRule;
     final bits = <String>[
-      if (task.due != null) 'Határidő: ${fmtDate(task.due!)}',
+      if (task.due != null) 'Határidő: ${fmtTaskDue(task)}',
       if (rule != null && task.due != null) describeRepeat(rule, task.due!),
       if (items.isNotEmpty)
         '${items.where((i) => i.done).length}/${items.length} részfeladat',
@@ -272,6 +272,7 @@ Future<void> openTaskEditor(
   TaskView? task,
   String? initialTitle,
   DateTime? initialDue,
+  int? initialMinute,
   String? initialRule,
 }) => showDialog<void>(
   context: context,
@@ -279,6 +280,7 @@ Future<void> openTaskEditor(
     task: task,
     initialTitle: initialTitle,
     initialDue: initialDue,
+    initialMinute: initialMinute,
     initialRule: initialRule,
   ),
 );
@@ -307,6 +309,7 @@ class TaskEditor extends ConsumerStatefulWidget {
     this.task,
     this.initialTitle,
     this.initialDue,
+    this.initialMinute,
     this.initialRule,
   });
   final TaskView? task;
@@ -315,6 +318,9 @@ class TaskEditor extends ConsumerStatefulWidget {
   /// "Szerkesztés…"): what is already known.
   final String? initialTitle;
   final DateTime? initialDue;
+
+  /// The time of day of [initialDue], in minutes after midnight.
+  final int? initialMinute;
   final String? initialRule;
   @override
   ConsumerState<TaskEditor> createState() => _TaskEditorState();
@@ -324,6 +330,10 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _title, _notes, _minutes;
   DateTime? _due;
+
+  /// The time of day the task is due at (minutes after midnight); only with a
+  /// [_due].
+  int? _minute;
   int? _estimate;
   late int _priority, _energy;
   String? _error;
@@ -347,6 +357,9 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
           : '$_estimate',
     );
     _due = t?.due ?? (t == null ? widget.initialDue : null);
+    _minute = _due == null
+        ? null
+        : (t == null ? widget.initialMinute : t.dueMinute);
     _priority = t?.priority ?? 2;
     _energy = t?.energyNeed ?? 3;
     final rule = t?.repeatRule ?? (t == null ? widget.initialRule : null);
@@ -382,6 +395,20 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     if (d != null) setState(() => _due = DateTime.utc(d.year, d.month, d.day));
   }
 
+  Future<void> _pickTime() async {
+    final init = _minute ?? 9 * 60;
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: init ~/ 60, minute: init % 60),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (t == null || !mounted) return;
+    setState(() => _minute = t.hour * 60 + t.minute);
+  }
+
   void _addItem() {
     final text = _newItem.text.trim();
     if (text.isEmpty) return;
@@ -406,6 +433,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
         title: _title.text,
         notes: _notes.text,
         due: _due,
+        dueMinute: _due == null ? null : _minute,
         estimateMin: _minutes.text.trim().isNotEmpty ? custom : _estimate,
         priority: _priority,
         energyNeed: _energy,
@@ -479,7 +507,12 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                   maxLines: 2,
                 ),
                 const SizedBox(height: 12),
-                Row(
+                // (a Wrap: with a time there are two buttons and two crosses,
+                // which a large text size does not fit in a row)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  runSpacing: 4,
                   children: [
                     OutlinedButton.icon(
                       onPressed: _pickDue,
@@ -491,10 +524,27 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                         tooltip: 'Határidő törlése',
                         onPressed: () => setState(() {
                           _due = null;
-                          // (a rule is anchored on the due date)
+                          // (a time and a rule are anchored on the due date)
+                          _minute = null;
                           _spec = null;
                           _rawRule = null;
                         }),
+                        icon: const Icon(Icons.clear),
+                      ),
+                    // a time of day needs its day
+                    if (_due != null)
+                      OutlinedButton.icon(
+                        key: const Key('task-time'),
+                        onPressed: _pickTime,
+                        icon: const Icon(Icons.schedule),
+                        label: Text(
+                          _minute == null ? 'Időpont' : clockText(_minute!),
+                        ),
+                      ),
+                    if (_minute != null)
+                      IconButton(
+                        tooltip: 'Időpont törlése',
+                        onPressed: () => setState(() => _minute = null),
                         icon: const Icon(Icons.clear),
                       ),
                   ],

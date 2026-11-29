@@ -314,10 +314,11 @@ void main() {
       String id,
       String title, {
       DateTime? due,
+      int? minute,
       bool done = false,
     }) => TaskView(
       SyncRecord(id: id, kind: kindTask).edit(
-        taskFields(title: title, due: due, done: done),
+        taskFields(title: title, due: due, dueMinute: minute, done: done),
         ts: 1,
         dev: 'A',
       ),
@@ -405,6 +406,49 @@ void main() {
       final now = day(0, [], tasks: tasks).text;
       expect(now, contains('• Késésben: Számla (határidő: 05-01)'));
       expect(now.contains('Beadandó'), isFalse);
+    });
+
+    test('a task with a time is told with it, in the text that is shown', () {
+      final a = day(
+        1,
+        [],
+        tasks: [
+          task('1', 'Gyógyszer', due: floating(2026, 5, 5), minute: 14 * 60),
+          task('2', 'Beadandó', due: floating(2026, 5, 5)),
+        ],
+      );
+      expect(a.text, contains('• 14:00 Határidős feladat: Gyógyszer'));
+      expect(a.text, contains('• Határidős feladat: Beadandó'));
+    });
+
+    test('what goes to the model does not carry the time of a task', () {
+      final timed = day(
+        1,
+        [],
+        tasks: [
+          task('1', 'Gyógyszer', due: floating(2026, 5, 5), minute: 14 * 60),
+        ],
+      );
+      final plain = day(
+        1,
+        [],
+        tasks: [task('1', 'Gyógyszer', due: floating(2026, 5, 5))],
+      );
+      expect(timed.modelText, plain.modelText);
+      expect(timed.modelText, contains('• Határidős feladat: Gyógyszer'));
+      expect(timed.modelText, isNot(contains('14:00')));
+      // (and the shown text is not the model's: the time is the difference)
+      expect(timed.text, isNot(timed.modelText));
+    });
+
+    test('an overdue task is told as it was: its day is gone by', () {
+      final a = day(
+        0,
+        [],
+        tasks: [task('1', 'Számla', due: floating(2026, 5, 1), minute: 9 * 60)],
+      );
+      expect(a.text, contains('• Késésben: Számla (határidő: 05-01)'));
+      expect(a.text, isNot(contains('09:00')));
     });
 
     test('the weather of the day, when it is known', () {

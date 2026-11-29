@@ -402,7 +402,14 @@ LocalAnswer agendaAnswer({
             ]
           : <TaskView>[];
       for (final t in due.take(5)) {
-        lines.add('• Határidős feladat: ${sanitizeText(t.title, max: 100)}');
+        // (the time only in the text that is shown: what goes to the model
+        // stays as it was)
+        final at = !forModel && t.dueMinute != null
+            ? '${clockText(t.dueMinute!)} '
+            : '';
+        lines.add(
+          '• ${at}Határidős feladat: ${sanitizeText(t.title, max: 100)}',
+        );
       }
       if (due.length > 5) lines.add('• … és még ${due.length - 5} feladat');
       for (final t in late.take(5)) {

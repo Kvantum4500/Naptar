@@ -34,6 +34,76 @@ List<DateTime> daysOf(Occurrence o, {String tz = defaultTz}) {
   return out.isEmpty ? [first] : out;
 }
 
+/// The minute of [day] an occurrence starts at (0 for one that began on an
+/// earlier day: it is on the day from the first minute), by the wall clock of
+/// its own zone, as the hour grid places it.
+int startMinuteOn(Occurrence o, DateTime day, {String tz = defaultTz}) {
+  final s = toWallClock(o.tzid ?? tz, o.startUtc);
+  return s.isBefore(day)
+      ? 0
+      : s.difference(day).inMinutes.clamp(0, 24 * 60 - 1);
+}
+
+/// One row of a day: an event, or a task that is due on it.
+class DayEntry {
+  const DayEntry.event(Occurrence o) : event = o, task = null;
+  const DayEntry.task(TaskView t) : event = null, task = t;
+  final Occurrence? event;
+  final TaskView? task;
+
+  /// The minute of the day the row is at, or null for one with no time (an
+  /// all-day event, a task with no time).
+  int? minuteOn(DateTime day) {
+    final e = event;
+    if (e != null) return e.allDay ? null : startMinuteOn(e, day);
+    return task!.dueMinute;
+  }
+}
+
+/// What a day lists, in the order of the day: the all-day events first, then
+/// everything that has a time - events and tasks together, by that time (an
+/// event before a task at the same minute) - then the tasks with no time.
+/// [tasks] come in the order of the task list and keep it where they tie.
+List<DayEntry> dayEntries(
+  DateTime day,
+  List<Occurrence> events,
+  List<TaskView> tasks,
+) {
+  final allDay = <Occurrence>[
+    for (final o in events)
+      if (o.allDay) o,
+  ]..sort((a, b) => a.startUtc.compareTo(b.startUtc));
+  // (a list is not sorted stably: the place in the list is the last word)
+  final timed = <({DayEntry entry, int minute, int index})>[
+    for (final (i, o) in events.indexed)
+      if (!o.allDay)
+        (entry: DayEntry.event(o), minute: startMinuteOn(o, day), index: i),
+    for (final (i, t) in tasks.indexed)
+      if (t.dueMinute != null)
+        (
+          entry: DayEntry.task(t),
+          minute: t.dueMinute!,
+          index: events.length + i,
+        ),
+  ];
+  timed.sort((a, b) {
+    if (a.minute != b.minute) return a.minute.compareTo(b.minute);
+    final ea = a.entry.event, eb = b.entry.event;
+    if ((ea == null) != (eb == null)) return ea == null ? 1 : -1;
+    if (ea != null && eb != null) {
+      final byStart = ea.startUtc.compareTo(eb.startUtc);
+      if (byStart != 0) return byStart;
+    }
+    return a.index.compareTo(b.index);
+  });
+  return [
+    for (final o in allDay) DayEntry.event(o),
+    for (final e in timed) e.entry,
+    for (final t in tasks)
+      if (t.dueMinute == null) DayEntry.task(t),
+  ];
+}
+
 /// UTC instants covering the calendar days [from]..[toExclusive] in [tz].
 (DateTime, DateTime) windowOf(
   DateTime from,

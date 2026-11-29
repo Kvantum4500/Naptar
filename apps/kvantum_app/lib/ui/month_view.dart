@@ -160,16 +160,9 @@ class _DayCell extends StatelessWidget {
     // its title), so that the title still fits and no space is wasted.
     final head = math.max(_head - 4, context.scaled(12) * 1.2 + 6);
     final line = _chipHeight(context) + 1;
-    // All-day first, then by start time; the tasks of the day after them.
-    final events = [...items]
-      ..sort((a, b) {
-        if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
-        return a.startUtc.compareTo(b.startUtc);
-      });
-    final sorted = <_Entry>[
-      for (final o in events) _Entry.event(o),
-      for (final t in tasks) _Entry.task(t),
-    ];
+    // All-day first, then what has a time (events and tasks together), then
+    // the tasks that have none.
+    final sorted = dayEntries(day, items, tasks);
     final special = huDayInfo(day);
     return Semantics(
       // one stop for the screen reader: the day, what is on it, whether it is
@@ -304,6 +297,7 @@ class _DayCell extends StatelessWidget {
                                 task: t,
                                 day: day,
                                 overdue: past,
+                                showTime: showTime,
                                 onOpen: onOpenTask,
                               )
                             else
@@ -357,16 +351,8 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-/// One row of a day cell: an event, or a task that is due on the day.
-class _Entry {
-  const _Entry.event(Occurrence o) : event = o, task = null;
-  const _Entry.task(TaskView t) : event = null, task = t;
-  final Occurrence? event;
-  final TaskView? task;
-}
-
 /// What the "+N további" link says to a screen reader: what is behind it.
-String _hiddenLabel(Iterable<_Entry> hidden) {
+String _hiddenLabel(Iterable<DayEntry> hidden) {
   final tasks = hidden.where((e) => e.task != null).length;
   final events = hidden.length - tasks;
   return [
@@ -384,7 +370,7 @@ class _Dots extends StatelessWidget {
     required this.scheme,
     required this.overdue,
   });
-  final List<_Entry> items;
+  final List<DayEntry> items;
   final ColorScheme scheme;
   final bool overdue;
 
@@ -530,17 +516,24 @@ class _TaskChip extends StatelessWidget {
     required this.task,
     required this.day,
     required this.overdue,
+    required this.showTime,
     required this.onOpen,
   });
   final TaskView task;
   final DateTime day;
   final bool overdue;
+
+  /// Whether the time goes before the title (as in the bar of an event: not in
+  /// a cell too narrow for more than a few letters).
+  final bool showTime;
   final OpenTask onOpen;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final edge = overdue ? scheme.error : scheme.primary;
+    final minute = task.dueMinute;
+    final time = showTime && minute != null ? '${clockText(minute)} ' : '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: Semantics(
@@ -572,7 +565,7 @@ class _TaskChip extends StatelessWidget {
                     ),
                     Expanded(
                       child: Text(
-                        task.title.isEmpty ? '(nincs cím)' : task.title,
+                        '$time${task.title.isEmpty ? '(nincs cím)' : task.title}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
